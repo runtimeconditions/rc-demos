@@ -12,6 +12,7 @@ Each demo has its own workflow under [`.github/workflows/`](.github/workflows):
 | `validated-profile-handoff.yaml` | `validated-profile-handoff/` |
 | `varlock-credential-fulfillment.yaml` | `varlock-credential-fulfillment/` |
 | `dev-container-profile.yaml` | `dev-container-profile/` |
+| `crossplane.yaml` | `crossplane/` |
 
 ## Changing a demo
 
