@@ -1,0 +1,140 @@
+name: Extension generator
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/extension-generator.yaml"
+      - "extension-generator/**"
+      - "kratix/manifests/promises/**"
+      - "crossplane/manifests/platform/xrd-*.yaml"
+      - "portable-profile/scripts/install-rc.sh"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/extension-generator.yaml"
+      - "extension-generator/**"
+      - "kratix/manifests/promises/**"
+      - "crossplane/manifests/platform/xrd-*.yaml"
+      - "portable-profile/scripts/install-rc.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extension-generator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The generated extensions must follow the current semantic schema and catalog rules of
+      # the extensions repository, so check out its default branch. Only the schema file and
+      # tooling/common are needed.
+      - uses: actions/checkout@v7
+        with:
+          repository: runtimeconditions/extensions
+          path: extensions
+          persist-credentials: false
+          sparse-checkout: |
+            tooling/extension-bindings/model/runtimeconditions.extension-semantic.schema.yaml
+            tooling/common/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: extension-generator/go.mod
+          cache-dependency-path: extension-generator/go.sum
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      # The catalog rules need the pinned packages of the extensions repository.
+      - name: Install the packages of the catalog rules
+        run: python -m pip install --disable-pip-version-check --no-deps -r extensions/tooling/common/requirements.txt
+      - name: Install pinned rc-cli
+        run: |
+          rc_path="$(sh portable-profile/scripts/install-rc.sh)"
+          echo "RC_CLI=$rc_path" >> "$GITHUB_ENV"
+          # The end-to-end tests look for rc on PATH and are skipped without it.
+          dirname "$rc_path" >> "$GITHUB_PATH"
+      - name: Check formatting
+        working-directory: extension-generator
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: Vet
+        working-directory: extension-generator
+        run: go vet ./...
+      - name: Test
+        working-directory: extension-generator
+        env:
+          RC_EXTENSIONS_DIR: ${{ github.workspace }}/extensions
+          RC_PYTHON: python
+        run: |
+          set -o pipefail
+          go test -v ./... 2>&1 | tee "$RUNNER_TEMP/go-test.log"
+          # The rc, semantic schema and catalog rule tests skip themselves when their input
+          # is missing.
+          if grep -- '--- SKIP' "$RUNNER_TEMP/go-test.log"; then
+            echo "A test was skipped. rc or the extensions checkout is missing."
+            exit 1
+          fi
+
+  # The browser build: the slim WebAssembly bundle from wasm/build.sh, its Go tests and its Node
+  # tests. The bundle is kept as a workflow artifact only; nothing is published.
+  browser-bundle:
+    name: Browser bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # build.sh takes the module version from git describe, which needs the tags.
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: extension-generator/go.mod
+          cache-dependency-path: extension-generator/go.sum
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Vet the WebAssembly build
+        working-directory: extension-generator
+        env:
+          GOOS: js
+          GOARCH: wasm
+        run: go vet -tags slim ./wasm
+      # Vet every package with slim. Only these tests make sense with slim: the others check the
+      # Kubernetes API server checks, which the slim build leaves out on purpose.
+      - name: Test the slim build
+        working-directory: extension-generator
+        run: |
+          go vet -tags slim ./...
+          go test -tags slim ./internal/kube ./internal/playground ./internal/sourcemap
+          go test -tags slim -run 'TestLoadCatalogFS|TestSlim|TestUsage|SourceLinks|AdaptLinks|ProblemPlaces|FieldSteps' ./internal/adapt ./internal/generate ./cmd/extension-adapter
+      - name: Build the bundle
+        working-directory: extension-generator
+        run: wasm/build.sh "$RUNNER_TEMP/extension-playground"
+      - name: Test the bundle
+        working-directory: extension-generator
+        env:
+          RC_PLAYGROUND_BUNDLE: ${{ runner.temp }}/extension-playground
+        run: node --test wasm/test/*.test.mjs
+      - name: Print the bundle sizes
+        working-directory: ${{ runner.temp }}/extension-playground
+        run: |
+          printf '%-28s %12s %12s\n' file bytes gzip
+          for file in *; do
+            printf '%-28s %12d %12d\n' "$file" "$(stat -c %s "$file")" "$(gzip -9 -c "$file" | wc -c)"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-playground
+          path: ${{ runner.temp }}/extension-playground/
+          retention-days: 7
+          if-no-files-found: error
