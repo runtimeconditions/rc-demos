@@ -1,0 +1,65 @@
+# For each ApplicationRelease, Sveltos creates one ClusterProfile named
+# rc-<namespace>-<name> for the management cluster. That ClusterProfile runs
+# the rc-resolver Lua policy with the objects listed in templateResourceRefs.
+# The Lua checks the release, its Profile and the platform API catalog, then
+# returns the objects to deploy, or refuses with a clear message.
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: EventTrigger
+metadata:
+  name: rc-application-release
+spec:
+  sourceClusterSelector:
+    matchLabels:
+      type: mgmt
+  eventSourceName: rc-application-release
+  oneForEvent: true
+  profileNameFormat: "rc-{{ .MatchingResource.Namespace }}-{{ .MatchingResource.Name }}"
+  templateResourceRefs:
+    # The release request itself.
+    - identifier: release
+      resource:
+        apiVersion: sveltos.demoteam.io/v1alpha1
+        kind: ApplicationRelease
+        name: "{{ .MatchingResource.Name }}"
+        namespace: "{{ .MatchingResource.Namespace }}"
+    # Optional, so a missing Profile gives a clear message from the Lua.
+    - identifier: profile
+      optional: true
+      resource:
+        apiVersion: runtimeconditions.io/v1alpha1
+        kind: RuntimeConditionsProfile
+        name: "{{ .Resource.spec.profileRef.name }}"
+        namespace: "{{ .MatchingResource.Namespace }}"
+    # The platform API catalog. The platform names it here, so a release
+    # cannot point at a catalog of its own. Optional, so a missing catalog
+    # gives a clear message from the Lua.
+    - identifier: catalog
+      optional: true
+      resource:
+        apiVersion: v1
+        kind: ConfigMap
+        name: platform-api-catalog
+        namespace: sveltos-demo-system
+    # Platform settings: the Redis image, the pull policy and the name of
+    # this EventTrigger.
+    - identifier: platform
+      resource:
+        apiVersion: v1
+        kind: ConfigMap
+        name: rc-platform-settings
+        namespace: sveltos-demo-system
+    # The Redis Deployment that the Lua itself creates. Only its available
+    # replicas are read, so the Lua runs again when Redis becomes available.
+    - identifier: redis
+      optional: true
+      watchFields:
+        - status.availableReplicas
+      resource:
+        apiVersion: apps/v1
+        kind: Deployment
+        name: "{{ .MatchingResource.Name }}-cache"
+        namespace: "{{ .MatchingResource.Namespace }}"
+  policyRefs:
+    - kind: ConfigMap
+      name: rc-resolver
+      namespace: sveltos-demo-system

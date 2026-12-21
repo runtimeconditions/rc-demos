@@ -1,0 +1,13 @@
+# Tells sveltos-agent to report every ApplicationRelease in the demo namespace,
+# with the whole object, so the EventTrigger can read its fields.
+apiVersion: lib.projectsveltos.io/v1beta1
+kind: EventSource
+metadata:
+  name: rc-application-release
+spec:
+  collectResources: true
+  resourceSelectors:
+    - group: sveltos.demoteam.io
+      version: v1alpha1
+      kind: ApplicationRelease
+      namespace: demo

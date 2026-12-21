@@ -1,0 +1,16 @@
+# Namespaces for the Sveltos demo. Apps, release requests and Profiles go to
+# demo. The API catalog, platform settings and the Lua policy go to
+# sveltos-demo-system.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo
+  labels:
+    app.kubernetes.io/part-of: rc-sveltos-demo
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sveltos-demo-system
+  labels:
+    app.kubernetes.io/part-of: rc-sveltos-demo
