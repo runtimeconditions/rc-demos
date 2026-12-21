@@ -1,0 +1,16 @@
+# A second release of the same Profile, used by 07-demo-breaking-change.sh
+# while the catalog publishes a breaking API change. Sveltos must refuse it.
+apiVersion: sveltos.demoteam.io/v1alpha1
+kind: ApplicationRelease
+metadata:
+  name: request-logger-breaking
+  namespace: demo
+spec:
+  image: ghcr.io/runtimeconditions/request-logger:v0.1.0
+  imagePullPolicy: Always
+  port: 8080
+  replicas: 1
+  readinessPath: /ready
+  environment: dev
+  profileRef:
+    name: request-logger-http

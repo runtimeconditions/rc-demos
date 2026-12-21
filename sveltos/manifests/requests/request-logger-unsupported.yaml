@@ -1,0 +1,17 @@
+# Release of a Profile that asks for a memcached cache, used by
+# 09-demo-unsupported.sh. This platform only offers Redis, so Sveltos must
+# refuse it.
+apiVersion: sveltos.demoteam.io/v1alpha1
+kind: ApplicationRelease
+metadata:
+  name: request-logger-unsupported
+  namespace: demo
+spec:
+  image: ghcr.io/runtimeconditions/request-logger:v0.1.0
+  imagePullPolicy: Always
+  port: 8080
+  replicas: 1
+  readinessPath: /ready
+  environment: dev
+  profileRef:
+    name: request-logger-unsupported

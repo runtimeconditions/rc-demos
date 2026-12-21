@@ -1,0 +1,41 @@
+# A Profile this platform cannot fulfill, because it asks for a memcached
+# cache. The platform only offers Redis. 09-demo-unsupported.sh uses it.
+apiVersion: runtimeconditions.io/v1alpha1
+kind: RuntimeConditionsProfile
+metadata:
+  name: request-logger-unsupported
+workload:
+  uri: github.com/runtimeconditions/rc-demos/apps/request-logger-http
+  version: dev
+extensions:
+  - https://runtimeconditions.io/extensions/rc/common-integrations:v1alpha2
+  - https://runtimeconditions.io/extensions/rc/env-configuration:v1alpha2
+conditions:
+  - kind: api
+    interface:
+      type: http
+      operations:
+        - method: GET
+          path: /todos/{id}
+          responseSchema:
+            completed: boolean
+            id: integer
+            title: string
+      spec:
+        format: openapi
+        uri: catalog://api/default/todos-api
+        version: 1.0.0
+    configuration:
+      env:
+        - name: TODOS_API_URL
+          property: baseUrl
+  - kind: cache
+    interface:
+      type: key_value
+      engine: memcached
+    configuration:
+      env:
+        - name: CACHE_HOST
+          property: hostname
+        - name: CACHE_PORT
+          property: port

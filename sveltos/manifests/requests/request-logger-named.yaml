@@ -1,0 +1,17 @@
+# Release of the named copy of the Profile that 08-demo-fulfillments.sh
+# builds. Its Conditions have names, so the platform records
+# RuntimeConditionsFulfillment objects for them.
+apiVersion: sveltos.demoteam.io/v1alpha1
+kind: ApplicationRelease
+metadata:
+  name: request-logger-named
+  namespace: demo
+spec:
+  image: ghcr.io/runtimeconditions/request-logger:v0.1.0
+  imagePullPolicy: Always
+  port: 8080
+  replicas: 1
+  readinessPath: /ready
+  environment: dev
+  profileRef:
+    name: request-logger-named
