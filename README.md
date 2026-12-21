@@ -48,8 +48,9 @@ sudo apt install rc-cli          # or: sudo dnf install rc-cli
 ```
 
 Then pick a demo to run end to end: [Running the Kratix demo](docs/running-the-kratix-demo.md)
-spins up a full KinD cluster with Kratix, and the [Crossplane demo](crossplane/README.md)
-does the same with Crossplane. The [other guides](#documentation) cover the
+spins up a full KinD cluster with Kratix, the [Crossplane demo](crossplane/README.md)
+does the same with Crossplane, and the [Sveltos demo](sveltos/README.md) does the same
+with Project Sveltos and a Lua policy. The [other guides](#documentation) cover the
 lighter-weight experiments.
 
 ## What's here
@@ -66,6 +67,7 @@ lighter-weight experiments.
 | [`portable-profile/`](portable-profile/) | One generated request-logger Profile consumed by both a local development environment and the Kratix deployment path |
 | [`kratix/`](kratix/) | Kratix Promises, manifests, and scripts that fulfill the Profile on a cluster |
 | [`crossplane/`](crossplane/) | Crossplane XRDs, Compositions, a Python composition function, and scripts that fulfill the Profile on a KinD cluster |
+| [`sveltos/`](sveltos/) | A Project Sveltos EventTrigger and Lua policy that fulfill the Profile on a KinD cluster, with no custom controller |
 | [`varlock-credential-fulfillment/`](varlock-credential-fulfillment/) | One authenticated API Profile fulfilled with an environment token and through the Varlock credential proxy |
 | [`validated-profile-handoff/`](validated-profile-handoff/) | Verifying trusted upstream validation evidence for exact Profile and extension artifacts before consumer support evaluation |
 | [`dev-container-profile/`](dev-container-profile/) | Development scaffold and acceptance contract for a build-time Profile composition demo |
@@ -92,6 +94,8 @@ Each demo has its own guide:
   design notes in [COMPOSITION-NOTES.md](dev-container-profile/COMPOSITION-NOTES.md)
 - [Crossplane demo](crossplane/README.md): the Profile as a cluster object, fulfilled
   by a Crossplane composition function on KinD, plus the breaking-change path
+- [Sveltos demo](sveltos/README.md): the Profile and a release request checked by a
+  Sveltos Lua policy on KinD, plus the breaking-change, Fulfillment and unsupported paths
 - [Cilium policy lab](cilium-policy/README.md): RCProfile-to-CiliumNetworkPolicy
   adapter; contract in [docs/adapter-contract.md](cilium-policy/docs/adapter-contract.md),
   setup in [docs/manual-install.md](cilium-policy/docs/manual-install.md)
