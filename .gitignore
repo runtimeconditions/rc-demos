@@ -6,5 +6,6 @@
 **/*.pyc
 kratix/generated/
 crossplane/generated/
+sveltos/generated/
 
 validated-profile-handoff/generated/

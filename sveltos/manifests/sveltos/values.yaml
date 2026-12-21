@@ -1,0 +1,10 @@
+# Values for the Project Sveltos Helm chart. Everything else stays at the
+# chart defaults.
+telemetry:
+  disabled: true
+registerMgmtClusterJob:
+  registerMgmtCluster:
+    args:
+      # The EventTrigger selects the management cluster by this label.
+      - --labels=type=mgmt
+      - --service-account-token=false
