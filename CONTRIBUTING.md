@@ -13,6 +13,7 @@ Each demo has its own workflow under [`.github/workflows/`](.github/workflows):
 | `varlock-credential-fulfillment.yaml` | `varlock-credential-fulfillment/` |
 | `dev-container-profile.yaml` | `dev-container-profile/` |
 | `crossplane.yaml` | `crossplane/` |
+| `sveltos.yaml` | `sveltos/` |
 
 ## Changing a demo
 

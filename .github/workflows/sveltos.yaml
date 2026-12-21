@@ -1,0 +1,82 @@
+name: Sveltos demo
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/sveltos.yaml"
+      - "sveltos/**"
+      - "apps/request-logger-http/**"
+      - "apps/todos-api/**"
+      - "artifacts/**"
+      - "catalog/apis/**"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/sveltos.yaml"
+      - "sveltos/**"
+      - "apps/request-logger-http/**"
+      - "apps/todos-api/**"
+      - "artifacts/**"
+      - "catalog/apis/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy-tests:
+    name: Sveltos Lua policy tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: sveltos/policy/go.mod
+          cache-dependency-path: sveltos/policy/go.sum
+      - name: Run the Lua policy in the Sveltos Lua sandbox
+        working-directory: sveltos/policy
+        run: go test ./...
+
+  kind:
+    name: Sveltos demo on a throwaway kind cluster
+    needs: policy-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # kind, kubectl and helm come from the URLs in sveltos/versions.env
+      # (CI_*_URL). Each download must have its CI_*_SHA256, a value taken
+      # from the checksum file that the project publishes next to it.
+      - name: Install kind, kubectl and helm from versions.env
+        shell: bash
+        run: |
+          set -euo pipefail
+          source sveltos/versions.env
+          tools="$RUNNER_TEMP/tools"
+          mkdir -p "$tools"
+          # fetch URL SHA256 FILE: download, then stop unless the hash matches.
+          fetch() {
+            curl --fail --silent --show-error --location --retry 3 --output "$3" "$1"
+            printf '%s  %s\n' "$2" "$3" | sha256sum --check --strict
+          }
+          fetch "$CI_KIND_URL" "$CI_KIND_SHA256" "$tools/kind"
+          fetch "$CI_KUBECTL_URL" "$CI_KUBECTL_SHA256" "$tools/kubectl"
+          fetch "$CI_HELM_URL" "$CI_HELM_SHA256" "$RUNNER_TEMP/helm.tar.gz"
+          tar --extract --gzip --file "$RUNNER_TEMP/helm.tar.gz" \
+            --directory "$tools" --strip-components=1 linux-amd64/helm
+          chmod 0755 "$tools/kind" "$tools/kubectl" "$tools/helm"
+          echo "$tools" >> "$GITHUB_PATH"
+          "$tools/kind" version
+          "$tools/kubectl" version --client=true
+          "$tools/helm" version --short
+      - name: Profile to running app on Sveltos, then the refusal and Fulfillment paths
+        run: sveltos/scripts/kind-ci.sh
+      - name: Upload diagnostics (also when a step failed)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sveltos-demo-diagnostics
+          path: sveltos/generated/diagnostics/
+          if-no-files-found: warn
